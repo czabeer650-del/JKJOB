@@ -1,0 +1,22 @@
+<resources>
+    <string name="app_name">JK JOB</string>
+    <string name="brand_tagline">Verified Jobs • Zero Registration Fees</string>
+    <string name="auth_headline">Find Genuine Jobs,\nApply Directly</string>
+    <string name="auth_subtitle">Sign in with your Google account to browse admin-verified roles, save bookmarks, submit openings, and apply via WhatsApp.</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_out">Sign Out</string>
+    <string name="nav_jobs">Jobs</string>
+    <string name="nav_saved">Saved</string>
+    <string name="nav_applications">Applied</string>
+    <string name="nav_account">Account</string>
+    <string name="search_hint">Search job title, company, city…</string>
+    <string name="submit_job_cta">Post Job</string>
+    <string name="apply_whatsapp">Apply on WhatsApp</string>
+    <string name="empty_jobs_title">No verified jobs found</string>
+    <string name="empty_jobs_desc">Try another search or category, or submit a genuine job opening for admin review.</string>
+    <string name="empty_saved_title">No saved jobs yet</string>
+    <string name="empty_saved_desc">Tap the bookmark icon on any verified job to keep it handy here.</string>
+    <string name="empty_apps_title">No applications sent yet</string>
+    <string name="empty_apps_desc">When you apply on WhatsApp, a record is saved here so you can follow up anytime.</string>
+    <string name="confirm_genuine_job">I confirm this job is genuine with no registration, training, or advance fee.</string>
+</resources>

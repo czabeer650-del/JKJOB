@@ -1,0 +1,189 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile containing contact info for prefilling job submissions and applications.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user."
+        },
+        "fullName": {
+          "type": "string",
+          "description": "User full display name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified Google account email address."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Optional normalized mobile number (digits only, 10-15 digits when set)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "fullName", "email", "createdAt", "updatedAt"]
+    },
+    "SavedJob": {
+      "title": "SavedJob",
+      "description": "Per-user bookmark reference linking a user to a saved job posting.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the bookmark owner."
+        },
+        "jobId": {
+          "type": "string",
+          "description": "Document ID of the bookmarked job."
+        },
+        "savedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "jobId", "savedAt"]
+    },
+    "Job": {
+      "title": "Job",
+      "description": "Job listing submitted by users for admin verification before appearing on the verified board.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who submitted this job."
+        },
+        "title": {
+          "type": "string",
+          "description": "Job title (2-100 chars)."
+        },
+        "company": {
+          "type": "string",
+          "description": "Hiring company name (2-100 chars)."
+        },
+        "location": {
+          "type": "string",
+          "description": "Job location/city (2-120 chars)."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Employer or HR WhatsApp number (normalized 10-15 digits)."
+        },
+        "salary": {
+          "type": "string",
+          "description": "Optional salary range description."
+        },
+        "jobType": {
+          "type": "string",
+          "enum": ["Full-Time", "Part-Time", "Packing / Warehouse", "Security", "Remote"],
+          "description": "Category of job."
+        },
+        "description": {
+          "type": "string",
+          "description": "Shift timing, duties, and requirements."
+        },
+        "confirmedReal": {
+          "type": "boolean",
+          "description": "Poster attestation that the job is genuine with zero registration fee."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "verified", "rejected"],
+          "description": "Moderation status controlled by admins."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["ownerId", "title", "company", "location", "phone", "jobType", "confirmedReal", "status", "createdAt", "updatedAt"]
+    },
+    "Application": {
+      "title": "Application",
+      "description": "Private candidate application record submitted before launching WhatsApp.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the applicant."
+        },
+        "jobId": {
+          "type": "string",
+          "description": "ID of the verified job being applied to."
+        },
+        "jobTitle": {
+          "type": "string",
+          "description": "Denormalized job title."
+        },
+        "company": {
+          "type": "string",
+          "description": "Denormalized company name."
+        },
+        "employerPhone": {
+          "type": "string",
+          "description": "Denormalized employer WhatsApp number for quick follow-up."
+        },
+        "applicantName": {
+          "type": "string",
+          "description": "Candidate full name."
+        },
+        "applicantPhone": {
+          "type": "string",
+          "description": "Candidate contact/WhatsApp number."
+        },
+        "note": {
+          "type": "string",
+          "description": "Short message describing experience and availability."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "jobId", "jobTitle", "company", "employerPhone", "applicantName", "applicantPhone", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private profile documents scoped strictly to owner or admin."
+    },
+    "/users/{userId}/savedJobs/{jobId}": {
+      "schema": { "$ref": "#/entities/SavedJob" },
+      "description": "User-private bookmarked job IDs."
+    },
+    "/jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/Job" },
+      "description": "Verified public job board and pending moderation queue."
+    },
+    "/applications/{applicationId}": {
+      "schema": { "$ref": "#/entities/Application" },
+      "description": "Candidate job applications scoped strictly to applicant or admin."
+    },
+    "/admins/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Console-managed admin role registry."
+    }
+  }
+}

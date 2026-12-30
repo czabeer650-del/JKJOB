@@ -1,0 +1,216 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (
+          request.auth.token.email == 'czabeer650@gmail.com' &&
+          request.auth.token.email_verified == true
+        ) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidPhone(phone) {
+      return phone is string && phone.size() >= 10 && phone.size() <= 15 && phone.matches('^[0-9]+$');
+    }
+
+    function isValidJobType(jobType) {
+      return jobType in ['Full-Time', 'Part-Time', 'Packing / Warehouse', 'Security', 'Remote'];
+    }
+
+    function isValidJobStatus(status) {
+      return status in ['pending', 'verified', 'rejected'];
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 15 && (data.phone.size() == 0 || data.phone.matches('^[0-9]+$')))) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSavedJob(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.jobId is string && isValidId(data.jobId) &&
+             isValidTimestamp(data.savedAt);
+    }
+
+    function isValidJob(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
+             data.company is string && data.company.size() >= 2 && data.company.size() <= 100 &&
+             data.location is string && data.location.size() >= 2 && data.location.size() <= 120 &&
+             isValidPhone(data.phone) &&
+             (!('salary' in data) || (data.salary is string && data.salary.size() <= 60)) &&
+             isValidJobType(data.jobType) &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 1000)) &&
+             data.confirmedReal is bool &&
+             isValidJobStatus(data.status) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidApplication(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.jobId is string && isValidId(data.jobId) &&
+             data.jobTitle is string && data.jobTitle.size() >= 1 && data.jobTitle.size() <= 100 &&
+             data.company is string && data.company.size() >= 1 && data.company.size() <= 100 &&
+             isValidPhone(data.employerPhone) &&
+             data.applicantName is string && data.applicantName.size() >= 2 && data.applicantName.size() <= 100 &&
+             isValidPhone(data.applicantPhone) &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 500)) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- Collection Rules ---
+
+    // Admin registry (managed solely via Firebase Console / Admin SDK)
+    match /admins/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list, create, update, delete: if false;
+    }
+
+    // Private User Profiles (PII strictly restricted to owner or admin)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+                       isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'fullName', 'email', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'fullName', 'email', 'phone', 'createdAt', 'updatedAt']) &&
+                       incoming().userId == request.auth.uid &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidUserProfile(incoming()) &&
+                       isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().email == existing().email &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // User-private Saved Jobs subcollection
+      match /savedJobs/{jobId} {
+        allow get: if isOwner(userId) && isValidId(jobId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(jobId) &&
+                         incoming().keys().hasAll(['userId', 'jobId', 'savedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'jobId', 'savedAt']) &&
+                         incoming().userId == userId &&
+                         incoming().jobId == jobId &&
+                         isValidSavedJob(incoming());
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(jobId);
+      }
+    }
+
+    // Jobs: verified public board for signed-in users, pending/rejected restricted to owner & admin
+    match /jobs/{jobId} {
+      allow get: if isSignedIn() &&
+                    isValidId(jobId) &&
+                    (existing().status == 'verified' || existing().ownerId == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn() &&
+                     (existing().status == 'verified' || existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(jobId) &&
+                       incoming().keys().hasAll(['ownerId', 'title', 'company', 'location', 'phone', 'jobType', 'confirmedReal', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerId', 'title', 'company', 'location', 'phone', 'salary', 'jobType', 'description', 'confirmedReal', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().confirmedReal == true &&
+                       isValidJob(incoming()) &&
+                       (incoming().status == 'pending' || (isAdmin() && incoming().status == 'verified'));
+
+      allow update: if isSignedIn() &&
+                       isValidId(jobId) &&
+                       isValidJob(incoming()) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().confirmedReal == existing().confirmedReal &&
+                       (
+                         // Action 1: Admin moderation (approve/reject or edit details)
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'company', 'location', 'phone', 'salary', 'jobType', 'description', 'status', 'updatedAt'])) ||
+                         // Action 2: Owner updates their own non-verified submission (must remain pending)
+                         (
+                           existing().ownerId == request.auth.uid &&
+                           existing().status != 'verified' &&
+                           incoming().status == 'pending' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['title', 'company', 'location', 'phone', 'salary', 'jobType', 'description', 'status', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isSignedIn() &&
+                       isValidId(jobId) &&
+                       (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Applications: strictly isolated to the applicant or admin
+    match /applications/{applicationId} {
+      allow get: if isSignedIn() &&
+                    isValidId(applicationId) &&
+                    (existing().userId == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn() &&
+                     (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(applicationId) &&
+                       incoming().keys().hasAll(['userId', 'jobId', 'jobTitle', 'company', 'employerPhone', 'applicantName', 'applicantPhone', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'jobId', 'jobTitle', 'company', 'employerPhone', 'applicantName', 'applicantPhone', 'note', 'createdAt']) &&
+                       incoming().userId == request.auth.uid &&
+                       isValidApplication(incoming()) &&
+                       exists(/databases/$(database)/documents/jobs/$(incoming().jobId)) &&
+                       get(/databases/$(database)/documents/jobs/$(incoming().jobId)).data.status == 'verified';
+
+      allow update: if false;
+
+      allow delete: if isSignedIn() &&
+                       isValidId(applicationId) &&
+                       (existing().userId == request.auth.uid || isAdmin());
+    }
+  }
+}

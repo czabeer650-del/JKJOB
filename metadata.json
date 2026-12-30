@@ -1,0 +1,6 @@
+{
+  "name": "JK JOB",
+  "description": "Verified job portal with Google Sign-In, admin job approval, saved bookmarks, and direct WhatsApp apply.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
